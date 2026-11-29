@@ -156,6 +156,11 @@ public class GroupsResourceTest {
   }
 
   @Test
+  public void groupWritesRequireJson() throws Exception {
+    Assertions.assertEquals(415, request("POST", "/groups", "{}", authHeaderAdmin, "text/plain").statusCode());
+  }
+
+  @Test
   public void groupsUseBoundedStablePages() throws Exception {
     createGroup("Paged " + UUID.randomUUID(), "paging");
     HttpResponse<String> response = request("GET", "/groups?limit=1", null, authHeaderAdmin);
