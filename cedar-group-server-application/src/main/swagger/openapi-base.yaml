@@ -111,6 +111,23 @@ components:
       required:
         - groups
       properties:
+        request:
+          type: object
+          properties:
+            limit:
+              type: integer
+            offset:
+              type: integer
+        totalCount:
+          type: integer
+          format: int64
+        currentOffset:
+          type: integer
+          format: int64
+        paging:
+          type: object
+          additionalProperties:
+            type: string
         groups:
           type: array
           items:

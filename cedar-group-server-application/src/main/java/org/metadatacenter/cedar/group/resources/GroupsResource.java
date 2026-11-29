@@ -59,6 +59,12 @@ import jakarta.ws.rs.core.UriBuilder;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
+import java.util.Comparator;
+import org.metadatacenter.util.http.PagedQuery;
+import org.metadatacenter.util.http.PagedListResponse;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_LIMIT;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_OFFSET;
 import java.util.Map;
 import java.util.Objects;
 
@@ -89,29 +95,39 @@ public class GroupsResource extends AbstractGroupServerResource {
 
   @GET
   @Timed
-  @Operation(summary = "List all groups",
-      description = "Return every group in the system. Groups are visible to anyone who may read "
+  @Operation(summary = "List groups",
+      description = "Return one page of groups, ordered by identifier. Groups are visible to anyone who may read "
           + "them; membership is not what decides whether a group is listed.")
   @ApiResponses({
-      @ApiResponse(responseCode = "200", description = "Every group",
+      @ApiResponse(responseCode = "200", description = "One page of groups",
           content = @Content(schema = @Schema(ref = "#/components/schemas/GroupList"))),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the group read permission"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
-  public Response findGroups() throws CedarException {
+  public Response findGroups(
+      @Parameter(description = "Page size, from 1 to 500; defaults to 100")
+      @QueryParam(QP_LIMIT) Optional<Integer> limit,
+      @Parameter(description = "Rows to skip; defaults to 0")
+      @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     CedarRequestContext c = buildRequestContext();
 
     c.must(c.user()).be(LoggedIn);
     c.must(c.user()).have(GROUP_READ);
 
     GroupServiceSession groupSession = dataServices.getGroupServiceSession(c);
-    List<FolderServerGroup> groups = groupSession.findGroups();
-
-    FolderServerGroupListResponse r = new FolderServerGroupListResponse();
-    r.setGroups(groups);
-
-    return Response.ok().entity(r).build();
+    PagedQuery page = new PagedQuery(100, 500).limit(limit).offset(offset)
+        .queryParameters(uriInfo.getQueryParameters());
+    page.validate();
+    List<FolderServerGroup> groups = groupSession.findGroups().stream()
+        .sorted(Comparator.comparing(FolderServerGroup::getId)).toList();
+    int start = Math.min(page.getOffset(), groups.size());
+    int end = start + Math.min(page.getLimit(), groups.size() - start);
+    FolderServerGroupListResponse rows = new FolderServerGroupListResponse();
+    rows.setGroups(groups.subList(start, end));
+    GroupPage result = new GroupPage(rows, uriInfo.getRequestUri().toString(), groups.size(),
+        page.getLimit(), page.getOffset());
+    return Response.ok(result).build();
   }
 
   @POST
@@ -853,6 +869,19 @@ public class GroupsResource extends AbstractGroupServerResource {
 
   private static boolean theyDiffer(String v1, String v2) {
     return !Objects.equals(v1, v2);
+  }
+
+  public static final class GroupPage extends PagedListResponse {
+    private final FolderServerGroupListResponse rows;
+
+    GroupPage(FolderServerGroupListResponse rows, String url, long total, int limit, int offset) {
+      this.rows = rows;
+      page(url, total, limit, offset, false);
+    }
+
+    public List<FolderServerGroup> getGroups() {
+      return rows.getGroups();
+    }
   }
 
 }

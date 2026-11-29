@@ -156,6 +156,26 @@ public class GroupsResourceTest {
   }
 
   @Test
+  public void groupsUseBoundedStablePages() throws Exception {
+    createGroup("Paged " + UUID.randomUUID(), "paging");
+    HttpResponse<String> response = request("GET", "/groups?limit=1", null, authHeaderAdmin);
+    Assertions.assertEquals(200, response.statusCode(), response.body());
+    JsonNode first = JsonMapper.STRICT_MAPPER.readTree(response.body());
+    Assertions.assertEquals(1, first.path("groups").size());
+    Assertions.assertTrue(first.path("totalCount").asInt() > 1);
+    Assertions.assertEquals(1, first.path("request").path("limit").asInt());
+    String next = URI.create(first.path("paging").path("next").asText()).getRawQuery();
+    JsonNode second = JsonMapper.STRICT_MAPPER.readTree(request("GET", "/groups?" + next, null, authHeaderAdmin).body());
+    Assertions.assertNotEquals(first.path("groups").get(0).path("@id"), second.path("groups").get(0).path("@id"));
+    Assertions.assertEquals(1, second.path("currentOffset").asInt());
+    JsonNode beyond = JsonMapper.STRICT_MAPPER.readTree(request("GET", "/groups?offset=2147483647", null, authHeaderAdmin).body());
+    Assertions.assertEquals(0, beyond.path("groups").size());
+    for (String query : java.util.List.of("limit=0", "limit=501", "offset=-1", "page=2", "page_size=2")) {
+      Assertions.assertEquals(400, request("GET", "/groups?" + query, null, authHeaderAdmin).statusCode(), query);
+    }
+  }
+
+  @Test
   public void groupAliasesShareReadsRevisionsAndAuthorization() throws Exception {
     String id = createGroup("Addressing " + UUID.randomUUID(), "aliases");
     String uuid = id.substring(id.lastIndexOf('/') + 1);
