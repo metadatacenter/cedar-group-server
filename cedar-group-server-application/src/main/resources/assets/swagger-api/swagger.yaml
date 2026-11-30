@@ -12,7 +12,7 @@ info:
     412. Only an administrator of a group may change it, and the built-in special groups cannot be
     changed at all.
   title: CEDAR Group Server API
-  version: 2.9.38
+  version: 2.9.39
 paths:
   /:
     get:
@@ -29,16 +29,30 @@ paths:
       - Service
   /groups:
     get:
-      description: Return every group in the system. Groups are visible to anyone
-        who may read them; membership is not what decides whether a group is listed.
+      description: "Return one page of groups, ordered by identifier. Groups are visible\
+        \ to anyone who may read them; membership is not what decides whether a group\
+        \ is listed."
       operationId: findGroups
+      parameters:
+      - description: "Page size, from 1 to 500; defaults to 100"
+        in: query
+        name: limit
+        schema:
+          type: integer
+          format: int32
+      - description: Rows to skip; defaults to 0
+        in: query
+        name: offset
+        schema:
+          type: integer
+          format: int32
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/GroupList"
-          description: Every group
+          description: One page of groups
         "401":
           content:
             application/json:
@@ -59,7 +73,7 @@ paths:
           description: Internal server error
       security:
       - api_key: []
-      summary: List all groups
+      summary: List groups
       tags:
       - Groups
     post:
@@ -1171,10 +1185,27 @@ components:
       type: object
       additionalProperties: false
       properties:
+        currentOffset:
+          type: integer
+          format: int64
         groups:
           type: array
           items:
             $ref: "#/components/schemas/Group"
+        paging:
+          type: object
+          additionalProperties:
+            type: string
+        request:
+          type: object
+          properties:
+            limit:
+              type: integer
+            offset:
+              type: integer
+        totalCount:
+          type: integer
+          format: int64
       required:
       - groups
     GroupMember:
