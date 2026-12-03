@@ -161,6 +161,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     CedarRequestBody requestBody = c.request().getRequestBody()
         .mustHaveOnly("schema:name", "schema:description");
 
+    requestBody.mustHaveStringValues("schema:name", "schema:description");
     CedarParameter groupName = requestBody.get("schema:name");
     CedarParameter groupDescription = requestBody.get("schema:description");
     c.should(groupName, groupDescription).be(NonNull).otherwiseBadRequest();
@@ -320,6 +321,7 @@ public class GroupsResource extends AbstractGroupServerResource {
             .operation(CedarOperations.update(FolderServerGroup.class, "id", id))
     );
 
+    requestBody.mustHaveStringValues("schema:name", "schema:description");
     CedarParameter groupName = requestBody.get("schema:name");
     CedarParameter groupDescription = requestBody.get("schema:description");
     c.should(groupName, groupDescription).be(NonNull).otherwiseBadRequest();
@@ -769,6 +771,7 @@ public class GroupsResource extends AbstractGroupServerResource {
             .operation(CedarOperations.update(FolderServerGroup.class, "id", id))
     );
 
+    requestBody.mustHaveStringValues("schema:name", "schema:description");
     CedarParameter groupName = requestBody.get("schema:name");
     CedarParameter groupDescription = requestBody.get("schema:description");
 
