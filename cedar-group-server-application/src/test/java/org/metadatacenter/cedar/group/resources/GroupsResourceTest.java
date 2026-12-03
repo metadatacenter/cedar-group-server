@@ -156,6 +156,41 @@ public class GroupsResourceTest {
   }
 
   @Test
+  public void nonStringNamesAndDescriptionsNeverChangeStoredGroups() throws Exception {
+    String id = createGroup("String contract " + java.util.UUID.randomUUID(), "");
+    String path = "/groups/" + encode(id);
+    HttpResponse<String> before = request("GET", path, null, authHeaderAdmin);
+    String etag = before.headers().firstValue("ETag").orElseThrow();
+    JsonNode stored = JsonMapper.STRICT_MAPPER.readTree(before.body());
+    long count = JsonMapper.STRICT_MAPPER.readTree(request("GET", "/groups?limit=1", null, authHeaderAdmin).body())
+        .path("totalCount").asLong();
+    for (String property : java.util.List.of("schema:name", "schema:description")) {
+      for (String invalid : java.util.List.of("{}", "[]", "123", "true")) {
+        var body = JsonMapper.STRICT_MAPPER.createObjectNode();
+        body.put("schema:name", "Rejected " + java.util.UUID.randomUUID());
+        body.put("schema:description", "");
+        body.set(property, JsonMapper.STRICT_MAPPER.readTree(invalid));
+        for (String method : java.util.List.of("POST", "PUT", "PATCH")) {
+          String type = method.equals("PATCH") ? "application/merge-patch+json" : "application/json";
+          HttpResponse<String> response = request(method, method.equals("POST") ? "/groups" : path,
+              body.toString(), authHeaderAdmin, type, etag);
+          Assertions.assertEquals(400, response.statusCode(), method + " " + property + "=" + invalid + response.body());
+          Assertions.assertEquals(400, JsonMapper.STRICT_MAPPER.readTree(response.body()).path("statusCode").asInt());
+          HttpResponse<String> after = request("GET", path, null, authHeaderAdmin);
+          Assertions.assertEquals(etag, after.headers().firstValue("ETag").orElseThrow());
+          Assertions.assertEquals(stored, JsonMapper.STRICT_MAPPER.readTree(after.body()));
+          Assertions.assertEquals(count, JsonMapper.STRICT_MAPPER.readTree(
+              request("GET", "/groups?limit=1", null, authHeaderAdmin).body()).path("totalCount").asLong());
+        }
+      }
+    }
+    HttpResponse<String> cleared = request("PATCH", path, "{\"schema:description\":null}", authHeaderAdmin,
+        "application/merge-patch+json", etag);
+    Assertions.assertEquals(200, cleared.statusCode(), cleared.body());
+    Assertions.assertTrue(JsonMapper.STRICT_MAPPER.readTree(cleared.body()).path("schema:description").isNull());
+  }
+
+  @Test
   public void groupWritesRequireJson() throws Exception {
     Assertions.assertEquals(415, request("POST", "/groups", "{}", authHeaderAdmin, "text/plain").statusCode());
   }
