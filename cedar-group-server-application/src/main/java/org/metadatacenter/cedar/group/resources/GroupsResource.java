@@ -107,9 +107,11 @@ public class GroupsResource extends AbstractGroupServerResource {
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
   public Response findGroups(
-      @Parameter(description = "Page size, from 1 to 500; defaults to 100")
+      @Parameter(description = "Page size, from 1 to 500; defaults to 100",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "Rows to skip; defaults to 0")
+      @Parameter(description = "Rows to skip; defaults to 0",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     CedarRequestContext c = buildRequestContext();
 
@@ -150,6 +152,7 @@ public class GroupsResource extends AbstractGroupServerResource {
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the group create permission"),
       @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "A group of that name already exists"),
+      @ApiResponse(responseCode = "415", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The request Content-Type is not application/json"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
   public Response createGroup() throws CedarException {
@@ -265,6 +268,7 @@ public class GroupsResource extends AbstractGroupServerResource {
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller does not administer this group"),
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "No such group"),
       @ApiResponse(responseCode = "412", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The If-Match value is stale, or the group has since been deleted"),
+      @ApiResponse(responseCode = "415", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The request Content-Type is not application/json"),
       @ApiResponse(responseCode = "428", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Updating a group requires its current ETag in If-Match"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
@@ -619,6 +623,7 @@ public class GroupsResource extends AbstractGroupServerResource {
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller does not administer this group"),
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "No such group"),
       @ApiResponse(responseCode = "412", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The If-Match value is stale, or the group has since been deleted"),
+      @ApiResponse(responseCode = "415", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The request Content-Type is not application/json"),
       @ApiResponse(responseCode = "428", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Changing a membership requires its current ETag in If-Match"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
@@ -709,6 +714,7 @@ public class GroupsResource extends AbstractGroupServerResource {
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller does not administer this group"),
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "No such group"),
       @ApiResponse(responseCode = "412", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The If-Match value is stale, or the group has since been deleted"),
+      @ApiResponse(responseCode = "415", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The request Content-Type is not application/merge-patch+json"),
       @ApiResponse(responseCode = "428", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Patching a group requires its current ETag in If-Match"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
