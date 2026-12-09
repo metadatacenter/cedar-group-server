@@ -37,9 +37,8 @@ public class GroupServerApplication extends CedarMicroserviceApplication<GroupSe
 
   @Override
   public void runApp(GroupServerConfiguration configuration, Environment environment) {
-    SearchPermissionEnqueueService searchPermissionEnqueueService = this.searchPermissionEnqueueService;
-    if (searchPermissionEnqueueService == null)
-      throw new IllegalStateException("The search permission service is built in initializeApp, which runs first");
+    SearchPermissionEnqueueService searchPermissionEnqueueService = GroupsResource.present(
+        this.searchPermissionEnqueueService, "The search permission service is built in initializeApp, which runs first");
     environment.lifecycle().manage(new Managed() {
       @Override
       public void start() {

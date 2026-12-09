@@ -96,10 +96,16 @@ public class GroupsResource extends AbstractGroupServerResource {
   }
 
   private static SearchPermissionEnqueueService searchPermissionEnqueueService() {
-    SearchPermissionEnqueueService service = searchPermissionEnqueueService;
-    if (service == null)
-      throw new IllegalStateException("The group server's searchPermissionEnqueueService was not injected");
-    return service;
+    return present(searchPermissionEnqueueService,
+        "The group server's searchPermissionEnqueueService was not injected");
+  }
+
+  /** A value the code before this point guarantees, or a failure saying what was missing. */
+  public static <T> T present(@Nullable T value, String failure) {
+    if (value == null) {
+      throw new IllegalStateException(failure);
+    }
+    return value;
   }
 
   @GET
@@ -311,12 +317,13 @@ public class GroupsResource extends AbstractGroupServerResource {
               .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
       );
     }
-    if (!conditional || ifMatch == null) {
+    String presentIfMatch = conditional ? ifMatch : null;
+    if (presentIfMatch == null) {
       return CedarResponse.preconditionRequired()
           .message("Updating a group requires the ETag returned by GET in If-Match")
           .build();
     }
-    RevisionPrecondition precondition = RevisionPreconditionParser.parse(ifMatch);
+    RevisionPrecondition precondition = RevisionPreconditionParser.parse(presentIfMatch);
     requireNonSpecialGroup(existingGroup, gid);
 
     // Only an administrator of this group may rename it. GROUP_UPDATE is held by every user, so it
@@ -342,10 +349,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     FolderServerGroup otherGroup = groupSession.findGroupByName(groupName.stringValue());
     checkUniqueness(otherGroup, existingGroup);
 
-    String name = groupName.stringValue();
-    if (name == null) {
-      throw new IllegalStateException("The group name was asserted to be non-null, but has no value");
-    }
+    String name = present(groupName.stringValue(), "The group name was asserted to be non-null, but has no value");
     Map<NodeProperty, String> updateFields = new HashMap<>();
     updateFields.put(NodeProperty.NAME, name);
     updateFields.put(NodeProperty.NAME_LOWER, name.toLowerCase(Locale.ROOT));
@@ -487,8 +491,9 @@ public class GroupsResource extends AbstractGroupServerResource {
     );
 
 
-    String ifMatch = c.getIfMatchHeader();
-    if (ifMatch == null || RevisionPreconditionParser.isAbsent(ifMatch)) {
+    String ifMatchHeader = c.getIfMatchHeader();
+    String ifMatch = RevisionPreconditionParser.isAbsent(ifMatchHeader) ? null : ifMatchHeader;
+    if (ifMatch == null) {
       return CedarResponse.preconditionRequired()
           .message("Deleting a group requires the ETag returned by GET in If-Match")
           .build();
@@ -668,8 +673,9 @@ public class GroupsResource extends AbstractGroupServerResource {
             .operation(CedarOperations.update(FolderServerGroup.class, "id", id))
     );
 
-    String ifMatch = c.getIfMatchHeader();
-    if (ifMatch == null || RevisionPreconditionParser.isAbsent(ifMatch)) {
+    String ifMatchHeader = c.getIfMatchHeader();
+    String ifMatch = RevisionPreconditionParser.isAbsent(ifMatchHeader) ? null : ifMatchHeader;
+    if (ifMatch == null) {
       return CedarResponse.preconditionRequired()
           .id(id)
           .errorKey(GROUP_USERS_NOT_UPDATED)
@@ -697,10 +703,8 @@ public class GroupsResource extends AbstractGroupServerResource {
     //TODO: check if this was a real update in members
     searchPermissionEnqueueService().groupMembersUpdated(id);
 
-    VersionedGroupUsers updatedGroupUsers = backendCallResult.getPayload();
-    if (updatedGroupUsers == null) {
-      throw new IllegalStateException("The membership update of the group " + id + " succeeded without a result");
-    }
+    VersionedGroupUsers updatedGroupUsers = present(backendCallResult.getPayload(),
+        "The membership update of the group " + id + " succeeded without a result");
     return Response.ok().header(HttpHeaders.ETAG, RevisionPreconditionParser.format(updatedGroupUsers.revision()))
         .entity(updatedGroupUsers.content()).build();
   }
@@ -771,12 +775,13 @@ public class GroupsResource extends AbstractGroupServerResource {
               .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
       );
     }
-    if (!conditional || ifMatch == null) {
+    String presentIfMatch = conditional ? ifMatch : null;
+    if (presentIfMatch == null) {
       return CedarResponse.preconditionRequired()
           .message("Updating a group requires the ETag returned by GET in If-Match")
           .build();
     }
-    RevisionPrecondition precondition = RevisionPreconditionParser.parse(ifMatch);
+    RevisionPrecondition precondition = RevisionPreconditionParser.parse(presentIfMatch);
     requireNonSpecialGroup(existingGroup, gid);
 
     // Only an administrator of this group may change it. As in updateGroup, GROUP_UPDATE alone gates
@@ -837,10 +842,7 @@ public class GroupsResource extends AbstractGroupServerResource {
 
     Map<NodeProperty, String> updateFields = new HashMap<>();
     if (updateName) {
-      String name = groupName.stringValue();
-      if (name == null) {
-        throw new IllegalStateException("A rename requires a group name");
-      }
+      String name = present(groupName.stringValue(), "A rename requires a group name");
       updateFields.put(NodeProperty.NAME, name);
       updateFields.put(NodeProperty.NAME_LOWER, name.toLowerCase(Locale.ROOT));
     }
