@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.group.resources;
 
+import org.jspecify.annotations.Nullable;
 import java.util.Locale;
 
 import com.codahale.metrics.annotation.Timed;
@@ -84,7 +85,7 @@ public class GroupsResource extends AbstractGroupServerResource {
   private static final String UPDATE_REFUSED = "Only the administrators can update the group!";
   private static final String DELETE_REFUSED = "Only the administrators can delete the group!";
 
-  private static SearchPermissionEnqueueService searchPermissionEnqueueService;
+  private static @Nullable SearchPermissionEnqueueService searchPermissionEnqueueService;
 
   public GroupsResource(CedarConfig cedarConfig) {
     super(cedarConfig);
@@ -92,6 +93,13 @@ public class GroupsResource extends AbstractGroupServerResource {
 
   public static void injectSearchPermissionService(SearchPermissionEnqueueService searchPermissionEnqueueService) {
     GroupsResource.searchPermissionEnqueueService = searchPermissionEnqueueService;
+  }
+
+  private static SearchPermissionEnqueueService searchPermissionEnqueueService() {
+    SearchPermissionEnqueueService service = searchPermissionEnqueueService;
+    if (service == null)
+      throw new IllegalStateException("The group server's searchPermissionEnqueueService was not injected");
+    return service;
   }
 
   @GET
@@ -498,7 +506,7 @@ public class GroupsResource extends AbstractGroupServerResource {
           .build();
     }
 
-    searchPermissionEnqueueService.groupDeleted(id);
+    searchPermissionEnqueueService().groupDeleted(id);
 
     return Response.noContent().build();
   }
@@ -683,7 +691,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     c.must(backendCallResult).be(Successful);
 
     //TODO: check if this was a real update in members
-    searchPermissionEnqueueService.groupMembersUpdated(id);
+    searchPermissionEnqueueService().groupMembersUpdated(id);
 
     VersionedGroupUsers updatedGroupUsers = backendCallResult.getPayload();
     return Response.ok().header(HttpHeaders.ETAG, RevisionPreconditionParser.format(updatedGroupUsers.revision()))

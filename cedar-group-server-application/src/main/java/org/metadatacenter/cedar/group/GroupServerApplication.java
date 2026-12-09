@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.group;
 
+import org.jspecify.annotations.Nullable;
 import io.dropwizard.core.setup.Bootstrap;
 import io.dropwizard.core.setup.Environment;
 import io.dropwizard.lifecycle.Managed;
@@ -12,7 +13,7 @@ import org.metadatacenter.server.search.permission.SearchPermissionEnqueueServic
 
 public class GroupServerApplication extends CedarMicroserviceApplication<GroupServerConfiguration> {
 
-  private SearchPermissionEnqueueService searchPermissionEnqueueService;
+  private @Nullable SearchPermissionEnqueueService searchPermissionEnqueueService;
 
   public static void main(String[] args) throws Exception {
     new GroupServerApplication().run(args);
@@ -36,6 +37,9 @@ public class GroupServerApplication extends CedarMicroserviceApplication<GroupSe
 
   @Override
   public void runApp(GroupServerConfiguration configuration, Environment environment) {
+    SearchPermissionEnqueueService searchPermissionEnqueueService = this.searchPermissionEnqueueService;
+    if (searchPermissionEnqueueService == null)
+      throw new IllegalStateException("The search permission service is built in initializeApp, which runs first");
     environment.lifecycle().manage(new Managed() {
       @Override
       public void start() {
