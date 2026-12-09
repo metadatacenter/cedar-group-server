@@ -311,7 +311,7 @@ public class GroupsResource extends AbstractGroupServerResource {
               .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
       );
     }
-    if (!conditional) {
+    if (!conditional || ifMatch == null) {
       return CedarResponse.preconditionRequired()
           .message("Updating a group requires the ETag returned by GET in If-Match")
           .build();
@@ -322,7 +322,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     // Only an administrator of this group may rename it. GROUP_UPDATE is held by every user, so it
     // gates nothing on its own; without this check any user could rename any group. Mirrors the check
     // in updateGroupMembers and deleteGroup.
-    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.getCedarUser().has(UPDATE_NOT_ADMINISTERED_GROUP);
+    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.requireCedarUser().has(UPDATE_NOT_ADMINISTERED_GROUP);
     if (!isAdministrator && groupSession.findGroupById(gid) == null) {
       return groupUpdateTargetDeleted();
     }
@@ -342,9 +342,13 @@ public class GroupsResource extends AbstractGroupServerResource {
     FolderServerGroup otherGroup = groupSession.findGroupByName(groupName.stringValue());
     checkUniqueness(otherGroup, existingGroup);
 
+    String name = groupName.stringValue();
+    if (name == null) {
+      throw new IllegalStateException("The group name was asserted to be non-null, but has no value");
+    }
     Map<NodeProperty, String> updateFields = new HashMap<>();
-    updateFields.put(NodeProperty.NAME, groupName.stringValue());
-    updateFields.put(NodeProperty.NAME_LOWER, groupName.stringValue().toLowerCase(Locale.ROOT));
+    updateFields.put(NodeProperty.NAME, name);
+    updateFields.put(NodeProperty.NAME_LOWER, name.toLowerCase(Locale.ROOT));
     updateFields.put(NodeProperty.DESCRIPTION, groupDescription.stringValue());
     VersionedResource<FolderServerGroup> updatedGroup;
     try {
@@ -468,7 +472,7 @@ public class GroupsResource extends AbstractGroupServerResource {
             .operation(CedarOperations.delete(FolderServerGroup.class, "id", id))
     );
 
-    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.getCedarUser().has
+    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.requireCedarUser().has
         (UPDATE_NOT_ADMINISTERED_GROUP);
     if (!isAdministrator && groupSession.findGroupById(gid) == null) {
       return CedarResponse.status(CedarResponseStatus.PRECONDITION_FAILED)
@@ -484,7 +488,7 @@ public class GroupsResource extends AbstractGroupServerResource {
 
 
     String ifMatch = c.getIfMatchHeader();
-    if (RevisionPreconditionParser.isAbsent(ifMatch)) {
+    if (ifMatch == null || RevisionPreconditionParser.isAbsent(ifMatch)) {
       return CedarResponse.preconditionRequired()
           .message("Deleting a group requires the ETag returned by GET in If-Match")
           .build();
@@ -589,7 +593,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     // override is the same one the write handlers honour, held only by the built-in administrator;
     // it is named for updating and is reused here so that one role continues to describe every
     // group a deployment's operator may reach.
-    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.getCedarUser().has(UPDATE_NOT_ADMINISTERED_GROUP);
+    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.requireCedarUser().has(UPDATE_NOT_ADMINISTERED_GROUP);
     c.should(isAdministrator).be(True).otherwiseForbidden(
         new CedarErrorPack()
             .errorKey(GROUP_MEMBERS_CAN_BE_READ_ONLY_BY_GROUP_ADMIN)
@@ -655,7 +659,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     );
     requireNonSpecialGroup(group, gid);
 
-    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.getCedarUser().has
+    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.requireCedarUser().has
         (UPDATE_NOT_ADMINISTERED_GROUP);
     c.should(isAdministrator).be(True).otherwiseForbidden(
         new CedarErrorPack()
@@ -665,7 +669,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     );
 
     String ifMatch = c.getIfMatchHeader();
-    if (RevisionPreconditionParser.isAbsent(ifMatch)) {
+    if (ifMatch == null || RevisionPreconditionParser.isAbsent(ifMatch)) {
       return CedarResponse.preconditionRequired()
           .id(id)
           .errorKey(GROUP_USERS_NOT_UPDATED)
@@ -694,6 +698,9 @@ public class GroupsResource extends AbstractGroupServerResource {
     searchPermissionEnqueueService().groupMembersUpdated(id);
 
     VersionedGroupUsers updatedGroupUsers = backendCallResult.getPayload();
+    if (updatedGroupUsers == null) {
+      throw new IllegalStateException("The membership update of the group " + id + " succeeded without a result");
+    }
     return Response.ok().header(HttpHeaders.ETAG, RevisionPreconditionParser.format(updatedGroupUsers.revision()))
         .entity(updatedGroupUsers.content()).build();
   }
@@ -764,7 +771,7 @@ public class GroupsResource extends AbstractGroupServerResource {
               .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
       );
     }
-    if (!conditional) {
+    if (!conditional || ifMatch == null) {
       return CedarResponse.preconditionRequired()
           .message("Updating a group requires the ETag returned by GET in If-Match")
           .build();
@@ -774,7 +781,7 @@ public class GroupsResource extends AbstractGroupServerResource {
 
     // Only an administrator of this group may change it. As in updateGroup, GROUP_UPDATE alone gates
     // nothing since every user holds it.
-    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.getCedarUser().has(UPDATE_NOT_ADMINISTERED_GROUP);
+    boolean isAdministrator = groupSession.userAdministersGroup(gid) || c.requireCedarUser().has(UPDATE_NOT_ADMINISTERED_GROUP);
     if (!isAdministrator && groupSession.findGroupById(gid) == null) {
       return groupUpdateTargetDeleted();
     }
@@ -830,8 +837,12 @@ public class GroupsResource extends AbstractGroupServerResource {
 
     Map<NodeProperty, String> updateFields = new HashMap<>();
     if (updateName) {
-      updateFields.put(NodeProperty.NAME, groupName.stringValue());
-      updateFields.put(NodeProperty.NAME_LOWER, groupName.stringValue().toLowerCase(Locale.ROOT));
+      String name = groupName.stringValue();
+      if (name == null) {
+        throw new IllegalStateException("A rename requires a group name");
+      }
+      updateFields.put(NodeProperty.NAME, name);
+      updateFields.put(NodeProperty.NAME_LOWER, name.toLowerCase(Locale.ROOT));
     }
     if (updateDescription) {
       updateFields.put(NodeProperty.DESCRIPTION, groupDescription.stringValue());
@@ -864,7 +875,7 @@ public class GroupsResource extends AbstractGroupServerResource {
   }
 
   /** The refusal of a create or rename whose name the graph's unique constraint found already taken. */
-  private static CedarBackendException groupNameTaken(String name) {
+  private static CedarBackendException groupNameTaken(@Nullable String name) {
     return new CedarBackendException(new CedarAssertionResult(
         "There is a group with the same name present in the system. Group names must be unique!")
         .parameter("schema:name", name)
@@ -885,7 +896,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     return false;
   }
 
-  private static boolean theyDiffer(String v1, String v2) {
+  private static boolean theyDiffer(@Nullable String v1, @Nullable String v2) {
     return !Objects.equals(v1, v2);
   }
 
