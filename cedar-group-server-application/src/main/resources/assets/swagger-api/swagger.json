@@ -3,7 +3,7 @@
   "info" : {
     "description" : "Better Metadata - Better Science\n\nThe group server manages the groups CEDAR shares content with. A group is a name, a description,\na set of members, and a set of administrators; permissions elsewhere in CEDAR are granted to groups\nas well as to individual users.\n\nGroups and their memberships use strong ETags. Read the group, or its members, and send the ETag\nback in If-Match when changing or deleting it: a missing precondition returns 428 and a stale one\n412. Only an administrator of a group may change it, and the built-in special groups cannot be\nchanged at all.\n",
     "title" : "CEDAR Group Server API",
-    "version" : "3.0.1"
+    "version" : "3.0.2"
   },
   "paths" : {
     "/" : {
@@ -35,7 +35,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "Rows to skip; defaults to 0",
@@ -43,7 +46,9 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -174,6 +179,16 @@
               }
             },
             "description" : "A group of that name already exists"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request Content-Type is not application/json"
           },
           "500" : {
             "content" : {
@@ -485,6 +500,16 @@
             },
             "description" : "The If-Match value is stale, or the group has since been deleted"
           },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request Content-Type is not application/merge-patch+json"
+          },
           "428" : {
             "content" : {
               "application/json" : {
@@ -612,6 +637,16 @@
               }
             },
             "description" : "The If-Match value is stale, or the group has since been deleted"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request Content-Type is not application/json"
           },
           "428" : {
             "content" : {
@@ -913,6 +948,16 @@
               }
             },
             "description" : "The If-Match value is stale, or the group has since been deleted"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request Content-Type is not application/json"
           },
           "428" : {
             "content" : {
