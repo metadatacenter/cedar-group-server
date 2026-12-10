@@ -93,7 +93,7 @@ public class GroupsAuthorizationMatrixTest {
         OTHER_USER, TestAuthUtil.getTestUser2AuthHeader(cedarConfig),
         ADMIN, adminHeader);
 
-    // One real group to aim the by-id rows at, created by the only actor allowed to create one.
+    // One real group to aim the by-id rows at, created by the admin so OWNER and OTHER_USER are strangers to it.
     HttpResponse<String> created = send("POST", "/groups",
         "{\"schema:name\": \"Matrix Fixture Group\", \"schema:description\": \"authorization matrix fixture\"}",
         adminHeader);

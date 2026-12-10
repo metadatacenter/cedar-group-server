@@ -367,8 +367,8 @@ public class GroupsResourceTest {
 
   /**
    * GROUP_READ gates the listing, and every account holds it, so the gate narrows nothing. The
-   * listing being open is what lets a user pick a group to share with; what it also exposes is the
-   * subject of the disabled test in {@link GroupsAuthorizationMatrixTest}.
+   * listing being open is what lets a user pick a group to share with; roster visibility is
+   * restricted separately in {@link GroupsAuthorizationMatrixTest}.
    */
   @Test
   public void groupListingIsOpenToEveryAuthenticatedAccount() throws Exception {

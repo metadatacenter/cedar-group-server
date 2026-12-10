@@ -251,11 +251,6 @@ public class GroupsResource extends AbstractGroupServerResource {
             .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
     );
 
-    // BackendCallResult<FolderServerGroup> bcr = groupSession.findGroupById(id);
-    // c.must(backendCallResult).be(Successful);
-    // c.must(backendCallResult).be(Found);
-    // FolderServerGroup group = bcr.get();
-
     return Response.ok().header(HttpHeaders.ETAG, RevisionPreconditionParser.format(snapshot.revision()))
         .entity(snapshot.resource()).build();
   }
@@ -378,10 +373,6 @@ public class GroupsResource extends AbstractGroupServerResource {
           .message("The group was deleted before the update could be applied")
           .build();
     }
-
-    // BackendCallResult<FolderServerGroup> bcr = groupSession.updateGroup(c, groupSession, id, updateFields);
-    // c.must(backendCallResult).be(Successful); // InternalServerError, 404 NotFound, 403 Forbidden if special
-    // FolderServerGroup existingGroup = bcr.get();
 
     return Response.ok().header(HttpHeaders.ETAG, RevisionPreconditionParser.format(updatedGroup.revision()))
         .entity(updatedGroup.resource()).build();
@@ -746,7 +737,6 @@ public class GroupsResource extends AbstractGroupServerResource {
     id = linkedDataUtil.resolveResourceId(CedarResourceType.GROUP, id);
     c.must(c.user()).have(GROUP_UPDATE);
 
-    //c.must(c.request()).be(GenericAssertions.jsonBody);
     c.must(c.request()).be(JsonMergePatch);
     CedarRequestBody requestBody = c.request().getRequestBody()
         .mustHaveOnly("schema:name", "schema:description");
