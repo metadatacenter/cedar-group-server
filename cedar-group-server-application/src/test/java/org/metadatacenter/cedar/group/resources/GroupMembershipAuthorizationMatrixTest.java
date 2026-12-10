@@ -100,7 +100,7 @@ public class GroupMembershipAuthorizationMatrixTest {
     plainMember = user2;
     groupCreator = TestAuthUtil.getTestUser1(cedarConfig);
 
-    // Group creation needs a system permission, so the admin creates it and administers it.
+    // The admin creates and administers the fixture group so OWNER and OTHER_USER do not administer it.
     HttpResponse<String> created = send("POST", "/groups",
         "{\"schema:name\": \"Membership Matrix Group\", \"schema:description\": \"membership matrix fixture\"}",
         adminHeader);

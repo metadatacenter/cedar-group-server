@@ -77,10 +77,6 @@ public class GroupServerApplicationSmokeTest {
   /**
    * The group server ships an API spec, so it advertises the documentation links and serves the
    * document.
-   *
-   * <p>It held the quiet side of the documentation gate until its resource classes were annotated.
-   * That side is now held by {@code SchemaServerApplicationSmokeTest}: the schema server declares no
-   * resource classes at all, so it has nothing to document and will stay on that side.
    */
   @Test
   public void apiDocumentationIsAdvertisedAndServed() throws Exception {
