@@ -216,6 +216,31 @@ public class GroupsResourceTest {
   }
 
   @Test
+  public void pagingLinksKeepTheHttpsOriginForwardedByIngress() throws Exception {
+    createGroup("Forwarded " + UUID.randomUUID(), "https paging");
+    HttpRequest forwarded = HttpRequest.newBuilder()
+        .uri(URI.create("http://localhost:" + SERVER.getLocalPort() + "/groups?limit=1"))
+        .header("Authorization", authHeaderAdmin)
+        .header("X-Forwarded-Proto", "https")
+        .header("X-Forwarded-Host", "group.example.org")
+        .header("X-Forwarded-Port", "443")
+        .GET()
+        .build();
+    HttpResponse<String> response = CLIENT.send(forwarded, HttpResponse.BodyHandlers.ofString());
+    Assertions.assertEquals(200, response.statusCode(), response.body());
+    JsonNode paging = JsonMapper.STRICT_MAPPER.readTree(response.body()).path("paging");
+    Assertions.assertFalse(paging.path("next").asText("").isBlank(), "paging must include a next link: " + paging);
+    for (JsonNode link : paging) {
+      if (!link.isTextual() || link.asText().isBlank()) {
+        continue;
+      }
+      URI uri = URI.create(link.asText());
+      Assertions.assertEquals("https", uri.getScheme(), link.asText());
+      Assertions.assertEquals("group.example.org", uri.getHost(), link.asText());
+    }
+  }
+
+  @Test
   public void groupAliasesShareReadsRevisionsAndAuthorization() throws Exception {
     String id = createGroup("Addressing " + UUID.randomUUID(), "aliases");
     String uuid = id.substring(id.lastIndexOf('/') + 1);

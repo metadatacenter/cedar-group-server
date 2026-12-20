@@ -12,7 +12,7 @@ info:
     412. Only an administrator of a group may change it, and the built-in special groups cannot be
     changed at all.
   title: CEDAR Group Server API
-  version: 3.0.9
+  version: 3.0.10
 paths:
   /:
     get:
@@ -927,6 +927,11 @@ components:
           - templateInstanceNotDeleted
           - templateInstanceNotUpdated
           - templateInstancesNotListed
+          - valueConstraintNotCreated
+          - valueConstraintNotFound
+          - valueConstraintNotDeleted
+          - valueConstraintNotUpdated
+          - valueConstraintsNotListed
           - noReadAccessToResource
           - noWriteAccessToResource
           - noReadAccessToFolder
@@ -939,6 +944,8 @@ components:
           - noWriteAccessToTemplateField
           - noReadAccessToTemplateInstance
           - noWriteAccessToTemplateInstance
+          - noReadAccessToValueConstraint
+          - noWriteAccessToValueConstraint
           - noReadAccessToArtifact
           - noWriteAccessToArtifact
           - noReadAccessToCategory
@@ -1040,6 +1047,83 @@ components:
           type: string
           description: More specific machine-readable reason for the error.
           enum:
+          - alreadyPublished
+          - ambiguous-binding
+          - bindingAmbiguous
+          - bindingDatatypeMismatch
+          - bindingDependencyLimit
+          - bindingDepthExceeded
+          - bindingDetached
+          - bindingIdentityMismatch
+          - bindingSnapshotMismatch
+          - bindingSourceMissing
+          - bindingSourceNotPublished
+          - bindingSourceUnavailable
+          - bindingVerificationUnavailable
+          - bindingVersionMismatch
+          - bindingWritesDisabled
+          - compactBody
+          - compactNeedsYaml
+          - compositionDisabled
+          - definitionWritesDisabled
+          - dependency-limit
+          - dependency-unavailable
+          - detached-binding
+          - draftRequired
+          - emptyBody
+          - existingContentChanged
+          - forbidden-definition-key
+          - incompatible-datatype
+          - invalid-rule
+          - invalidCopy
+          - invalidCopySource
+          - invalidVersion
+          - jsonBodyRequired
+          - lifecycleChangeRefused
+          - lifecycleLinkChanged
+          - lifecycleLinkRefused
+          - lifecycleUnavailable
+          - malformed-reference
+          - malformed-snapshot
+          - malformedJson
+          - malformedYaml
+          - missing-datatype
+          - mixed-inline-and-bound
+          - model-version-conflict
+          - modelSupportUnavailable
+          - newDraftVersionRequired
+          - noRdfForm
+          - not-published
+          - notAFrozenPublication
+          - predecessorInvalid
+          - predecessorNotFound
+          - predecessorNotPublished
+          - predecessorRequired
+          - publicationRefused
+          - publishedStatusRequired
+          - referenceCheckUnavailable
+          - referenceOperandCopyUnavailable
+          - rejected-alias
+          - roundTripFailed
+          - snapshot-mismatch
+          - successorExists
+          - successorVersionRequired
+          - trustedServiceRequired
+          - unexpectedTransition
+          - unidentifiedBoundSchema
+          - unknown-key
+          - unpinnedTerminology
+          - unreadableYaml
+          - unresolved-reference
+          - unsupported-datatype
+          - unsupported-field-type
+          - unsupported-operator
+          - valueConstraintBinding
+          - version-mismatch
+          - versionBelowDraft
+          - versionNotAbovePredecessor
+          - wrong-reference-kind
+          - yamlConversionUnsupported
           - nonEmptyFolder
           - nonEmptyCategory
           - userHomeFolder
