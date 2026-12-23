@@ -62,6 +62,16 @@
             },
             "description" : "One page of groups"
           },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The limit or offset is out of range"
+          },
           "401" : {
             "content" : {
               "application/json" : {

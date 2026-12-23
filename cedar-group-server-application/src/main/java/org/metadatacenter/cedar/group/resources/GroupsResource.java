@@ -116,6 +116,7 @@ public class GroupsResource extends AbstractGroupServerResource {
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "One page of groups",
           content = @Content(schema = @Schema(ref = "#/components/schemas/GroupList"))),
+      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The limit or offset is out of range"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the group read permission"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
