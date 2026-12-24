@@ -36,6 +36,7 @@ import org.metadatacenter.rest.context.CedarRequestContext;
 import org.metadatacenter.server.GroupServiceSession;
 import org.metadatacenter.server.GroupAdministrationRefusedException;
 import org.metadatacenter.server.GroupCallerMembership;
+import org.metadatacenter.server.ResourcePage;
 import org.metadatacenter.server.RevisionConflictException;
 import org.metadatacenter.server.RevisionPrecondition;
 import org.metadatacenter.server.VersionedGroupUsers;
@@ -61,7 +62,6 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
-import java.util.Comparator;
 import org.metadatacenter.util.http.PagedQuery;
 import org.metadatacenter.util.http.PagedListResponse;
 import static org.metadatacenter.constant.CedarQueryParameters.QP_LIMIT;
@@ -116,6 +116,7 @@ public class GroupsResource extends AbstractGroupServerResource {
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "One page of groups",
           content = @Content(schema = @Schema(ref = "#/components/schemas/GroupList"))),
+      @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The limit or offset is out of range"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The caller lacks the group read permission"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
@@ -136,13 +137,10 @@ public class GroupsResource extends AbstractGroupServerResource {
     PagedQuery page = new PagedQuery(100, 500).limit(limit).offset(offset)
         .queryParameters(uriInfo.getQueryParameters());
     page.validate();
-    List<FolderServerGroup> groups = groupSession.findGroups().stream()
-        .sorted(Comparator.comparing(FolderServerGroup::getId)).toList();
-    int start = Math.min(page.getOffset(), groups.size());
-    int end = start + Math.min(page.getLimit(), groups.size() - start);
+    ResourcePage<FolderServerGroup> groups = groupSession.findGroups(page.getLimit(), page.getOffset());
     FolderServerGroupListResponse rows = new FolderServerGroupListResponse();
-    rows.setGroups(groups.subList(start, end));
-    GroupPage result = new GroupPage(rows, uriInfo.getRequestUri().toString(), groups.size(),
+    rows.setGroups(groups.resources());
+    GroupPage result = new GroupPage(rows, uriInfo.getRequestUri().toString(), groups.totalCount(),
         page.getLimit(), page.getOffset());
     return Response.ok(result).build();
   }
