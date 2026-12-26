@@ -1618,7 +1618,8 @@
           },
           "schema:name" : {
             "type" : "string",
-            "description" : "Renames the group; null is refused because a group must have a name."
+            "description" : "Renames the group; null is refused because a group must have a name.",
+            "maxLength" : 1000
           }
         }
       },
@@ -1631,7 +1632,8 @@
             "type" : "string"
           },
           "schema:name" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 1000
           }
         },
         "required" : [ "schema:description", "schema:name" ]

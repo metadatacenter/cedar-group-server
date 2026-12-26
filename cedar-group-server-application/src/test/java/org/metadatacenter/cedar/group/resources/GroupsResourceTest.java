@@ -155,6 +155,24 @@ public class GroupsResourceTest {
     }
   }
 
+  /** The graph can not index a very long name, and answered one with a 500. */
+  @Test
+  public void aGroupNameTooLongToStoreIsRefused() throws Exception {
+    String longest = java.util.UUID.randomUUID() + "n".repeat(964);
+    String path = "/groups/" + encode(createGroup(longest, ""));
+    String etag = request("GET", path, null, authHeaderAdmin).headers().firstValue("ETag").orElseThrow();
+    String body = "{\"schema:name\":\"" + longest + "n\",\"schema:description\":\"\"}";
+    for (String method : java.util.List.of("POST", "PUT", "PATCH")) {
+      HttpResponse<String> refused = request(method, method.equals("POST") ? "/groups" : path, body, authHeaderAdmin,
+          method.equals("PATCH") ? "application/merge-patch+json" : "application/json", etag);
+      Assertions.assertEquals(400, refused.statusCode(), method + ": " + refused.body());
+      Assertions.assertEquals(1000, JsonMapper.STRICT_MAPPER.readTree(refused.body())
+          .path("parameters").path("maximumLength").asInt(), refused.body());
+    }
+    Assertions.assertEquals(longest, JsonMapper.STRICT_MAPPER.readTree(
+        request("GET", path, null, authHeaderAdmin).body()).path("schema:name").asText());
+  }
+
   @Test
   public void nonStringNamesAndDescriptionsNeverChangeStoredGroups() throws Exception {
     String id = createGroup("String contract " + java.util.UUID.randomUUID(), "");

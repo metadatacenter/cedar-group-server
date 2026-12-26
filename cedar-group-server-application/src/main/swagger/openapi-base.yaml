@@ -39,6 +39,7 @@ components:
       properties:
         'schema:name':
           type: string
+          maxLength: 1000
         'schema:description':
           type: string
       additionalProperties: false
@@ -49,6 +50,7 @@ components:
       properties:
         'schema:name':
           type: string
+          maxLength: 1000
           description: Renames the group; null is refused because a group must have a name.
         'schema:description':
           type: string

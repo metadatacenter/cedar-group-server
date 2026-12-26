@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.dropwizard.jersey.PATCH;
 import org.metadatacenter.util.http.CedarError;
+import org.metadatacenter.util.http.NameLength;
 import org.metadatacenter.bridge.CedarDataServices;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.model.CedarResourceType;
@@ -178,6 +179,7 @@ public class GroupsResource extends AbstractGroupServerResource {
 
     requestBody.mustHaveStringValues("schema:name", "schema:description");
     CedarParameter groupName = requestBody.get("schema:name");
+    NameLength.check(groupName.stringValue());
     CedarParameter groupDescription = requestBody.get("schema:description");
     c.should(groupName, groupDescription).be(NonNull).otherwiseBadRequest();
 
@@ -335,6 +337,7 @@ public class GroupsResource extends AbstractGroupServerResource {
 
     requestBody.mustHaveStringValues("schema:name", "schema:description");
     CedarParameter groupName = requestBody.get("schema:name");
+    NameLength.check(groupName.stringValue());
     CedarParameter groupDescription = requestBody.get("schema:description");
     c.should(groupName, groupDescription).be(NonNull).otherwiseBadRequest();
 
@@ -787,6 +790,7 @@ public class GroupsResource extends AbstractGroupServerResource {
 
     requestBody.mustHaveStringValues("schema:name", "schema:description");
     CedarParameter groupName = requestBody.get("schema:name");
+    NameLength.check(groupName.stringValue());
     CedarParameter groupDescription = requestBody.get("schema:description");
 
     // Merge-patch reads an explicit null as "remove this property", but a group must always have a
