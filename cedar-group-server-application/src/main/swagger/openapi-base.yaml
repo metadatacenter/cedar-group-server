@@ -30,6 +30,32 @@ components:
           type: boolean
           description: Whether the caller has an administrator relationship to this group.
       additionalProperties: false
+    GroupCallerGroups:
+      type: object
+      description: The groups the authenticated caller belongs to or administers.
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupCallerGroup'
+      additionalProperties: false
+    GroupCallerGroup:
+      type: object
+      description: One of the authenticated caller's groups, with the caller's actual relationships to it.
+      required: ['@id', member, administrator]
+      properties:
+        '@id':
+          type: string
+          format: uri
+          description: The group's identifier.
+        member:
+          type: boolean
+          description: Whether the caller has a membership relationship to this group.
+        administrator:
+          type: boolean
+          description: Whether the caller has an administrator relationship to this group.
+      additionalProperties: false
     GroupWriteRequest:
       type: object
       description: A complete group name and description used for creation or replacement.

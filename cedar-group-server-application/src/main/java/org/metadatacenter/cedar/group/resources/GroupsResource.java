@@ -34,6 +34,7 @@ import org.metadatacenter.operation.CedarOperations;
 import org.metadatacenter.rest.assertion.noun.CedarParameter;
 import org.metadatacenter.rest.assertion.noun.CedarRequestBody;
 import org.metadatacenter.rest.context.CedarRequestContext;
+import org.metadatacenter.server.CallerGroup;
 import org.metadatacenter.server.GroupServiceSession;
 import org.metadatacenter.server.GroupAdministrationRefusedException;
 import org.metadatacenter.server.GroupCallerMembership;
@@ -63,6 +64,7 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.metadatacenter.util.http.PagedQuery;
 import org.metadatacenter.util.http.PagedListResponse;
 import static org.metadatacenter.constant.CedarQueryParameters.QP_LIMIT;
@@ -84,6 +86,13 @@ import static org.metadatacenter.server.security.model.auth.CedarPermission.*;
 public class GroupsResource extends AbstractGroupServerResource {
 
   private static final String UPDATE_REFUSED = "Only the administrators can update the group!";
+
+  /**
+   * What the pages call the built-in group of every user, in each language they are shown in. Another
+   * group of one of these names could not be told from it, and sharing with one would seem to share
+   * with the other.
+   */
+  private static final Set<String> BUILT_IN_GROUP_NAMES = Set.of("everybody", "everyone", "mindenki");
   private static final String DELETE_REFUSED = "Only the administrators can delete the group!";
 
   private static @Nullable SearchPermissionEnqueueService searchPermissionEnqueueService;
@@ -185,6 +194,7 @@ public class GroupsResource extends AbstractGroupServerResource {
 
     GroupServiceSession groupSession = dataServices.getGroupServiceSession(c);
 
+    refuseBuiltInName(groupName.stringValue());
     FolderServerGroup oldGroup = groupSession.findGroupByName(groupName.stringValue());
     c.should(oldGroup).be(Null).otherwiseConflict(
         new CedarErrorPack()
@@ -248,6 +258,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     c.should(snapshot).be(NonNull).otherwiseNotFound(
         new CedarErrorPack()
             .message("The group can not be found by id!")
+            .errorKey(GROUP_NOT_FOUND)
             .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
     );
 
@@ -309,6 +320,7 @@ public class GroupsResource extends AbstractGroupServerResource {
       c.should(existingGroup).be(NonNull).otherwiseNotFound(
           new CedarErrorPack()
               .message("The group can not be found by id!")
+              .errorKey(GROUP_NOT_FOUND)
               .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
       );
     }
@@ -342,6 +354,9 @@ public class GroupsResource extends AbstractGroupServerResource {
     c.should(groupName, groupDescription).be(NonNull).otherwiseBadRequest();
 
     // check if the new name is unique
+    if (theyDiffer(existingGroup.getName(), groupName.stringValue())) {
+      refuseBuiltInName(groupName.stringValue());
+    }
     FolderServerGroup otherGroup = groupSession.findGroupByName(groupName.stringValue());
     checkUniqueness(otherGroup, existingGroup);
 
@@ -392,6 +407,13 @@ public class GroupsResource extends AbstractGroupServerResource {
           .errorKey(CedarErrorKey.GROUP_ALREADY_PRESENT)
           .conflict();
       throw new CedarBackendException(ar);
+    }
+  }
+
+  /** Refuses a name the built-in group of every user is known by, as a name another group already has. */
+  private static void refuseBuiltInName(@Nullable String name) throws CedarException {
+    if (name != null && BUILT_IN_GROUP_NAMES.contains(name.strip().toLowerCase(Locale.ROOT))) {
+      throw groupNameTaken(name);
     }
   }
 
@@ -456,6 +478,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     c.should(existingGroup).be(NonNull).otherwiseNotFound(
         new CedarErrorPack()
             .message("The group can not be found by id!")
+            .errorKey(GROUP_NOT_FOUND)
             .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
     );
 
@@ -514,6 +537,29 @@ public class GroupsResource extends AbstractGroupServerResource {
 
   @GET
   @Timed
+  @Path("/membership/me")
+  @Operation(summary = "List the caller's groups",
+      description = "Return the groups the authenticated caller belongs to or administers, ordered by identifier, "
+          + "each with the caller's own relationships to it. System permissions do not imply either relationship. "
+          + "No other user's information is returned.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "The caller's groups",
+          content = @Content(schema = @Schema(ref = "#/components/schemas/GroupCallerGroups")),
+          headers = @Header(name = "Cache-Control", description = "private, no-store", schema = @Schema(type = "string"))),
+      @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "403", description = "The caller lacks the group read permission", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "500", description = "Internal server error", content = @Content(schema = @Schema(implementation = CedarError.class)))
+  })
+  public Response getCallerGroups() throws CedarException {
+    CedarRequestContext c = buildRequestContext();
+    c.must(c.user()).be(LoggedIn);
+    c.must(c.user()).have(GROUP_READ);
+    List<CallerGroup> groups = dataServices.getGroupServiceSession(c).findCallerGroups();
+    return Response.ok(Map.of("groups", groups)).header(HttpHeaders.CACHE_CONTROL, "private, no-store").build();
+  }
+
+  @GET
+  @Timed
   @Path("/{id}/membership/me")
   @Operation(summary = "Get the caller's group membership",
       description = "Return only the authenticated caller's member and administrator relationships. "
@@ -540,6 +586,7 @@ public class GroupsResource extends AbstractGroupServerResource {
         .findCallerMembership(CedarGroupId.build(id));
     c.should(membership).be(NonNull).otherwiseNotFound(
         new CedarErrorPack().message("The group can not be found by id!")
+            .errorKey(GROUP_NOT_FOUND)
             .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id)));
     return Response.ok(membership).header(HttpHeaders.CACHE_CONTROL, "private, no-store").build();
   }
@@ -579,6 +626,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     c.should(group).be(NonNull).otherwiseNotFound(
         new CedarErrorPack()
             .message("The group can not be found by id!")
+            .errorKey(GROUP_NOT_FOUND)
             .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
     );
 
@@ -652,6 +700,7 @@ public class GroupsResource extends AbstractGroupServerResource {
     c.should(group).be(NonNull).otherwiseNotFound(
         new CedarErrorPack()
             .message("The group can not be found by id!")
+            .errorKey(GROUP_NOT_FOUND)
             .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
     );
     requireNonSpecialGroup(group, gid);
@@ -763,6 +812,7 @@ public class GroupsResource extends AbstractGroupServerResource {
       c.should(existingGroup).be(NonNull).otherwiseNotFound(
           new CedarErrorPack()
               .message("The group can not be found by id!")
+              .errorKey(GROUP_NOT_FOUND)
               .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id))
       );
     }
@@ -828,6 +878,7 @@ public class GroupsResource extends AbstractGroupServerResource {
 
     // check if the new name is unique
     if (updateName) {
+      refuseBuiltInName(groupName.stringValue());
       FolderServerGroup otherGroup = groupSession.findGroupByName(groupName.stringValue());
       checkUniqueness(otherGroup, existingGroup);
     }

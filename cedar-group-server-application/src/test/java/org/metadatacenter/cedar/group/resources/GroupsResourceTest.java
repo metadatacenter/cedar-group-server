@@ -539,6 +539,35 @@ public class GroupsResourceTest {
   }
 
   /**
+   * The built-in group of every user is stored as Everybody and shown as Everyone, or as Mindenki in
+   * Hungarian. A second group of a shown name could not be told from it where a folder is shared.
+   */
+  @Test
+  public void aNameTheBuiltInGroupIsShownByIsRefused() throws Exception {
+    String path = "/groups/" + encode(createGroup("Not the built-in group", ""));
+    for (String name : java.util.List.of("Everyone", "everyone", " EVERYONE ", "Everybody", "Mindenki")) {
+      String body = "{\"schema:name\":\"" + name + "\",\"schema:description\":\"\"}";
+      for (String method : java.util.List.of("POST", "PUT", "PATCH")) {
+        HttpResponse<String> refused = request(method, method.equals("POST") ? "/groups" : path, body, authHeaderAdmin,
+            method.equals("PATCH") ? "application/merge-patch+json" : "application/json", "\"1\"");
+        Assertions.assertEquals(409, refused.statusCode(), method + " " + name + ": " + refused.body());
+        Assertions.assertTrue(refused.body().contains("groupAlreadyPresent"), refused.body());
+      }
+    }
+    createGroup("Everyone in the imaging core", "a longer name is free");
+  }
+
+  @Test
+  public void aMissingGroupIsNamedByAnErrorKey() throws Exception {
+    String missing = "/groups/" + encode("https://example.org/groups/missing");
+    for (String path : java.util.List.of(missing, missing + "/users", missing + "/membership/me")) {
+      HttpResponse<String> answer = request("GET", path, null, authHeaderAdmin);
+      Assertions.assertEquals(404, answer.statusCode(), path + ": " + answer.body());
+      Assertions.assertTrue(answer.body().contains("groupNotFound"), path + ": " + answer.body());
+    }
+  }
+
+  /**
    * The create looks the name up and then creates the group, so two creates of one name can both pass
    * the lookup. Production closes that race with a unique constraint on the lowercased name, which the
    * embedded graph is seeded with as well, and the request that loses must be told the name is taken

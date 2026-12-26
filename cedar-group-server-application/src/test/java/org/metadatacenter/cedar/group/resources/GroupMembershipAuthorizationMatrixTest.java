@@ -223,6 +223,7 @@ public class GroupMembershipAuthorizationMatrixTest {
             JsonMapper.STRICT_MAPPER.writeValueAsString(membership), actors.get(OWNER), "*");
         Assertions.assertEquals(200, changed.statusCode(), changed.body());
         assertCallerMembership(path + "/membership/me", actors.get(OTHER_USER), flags[0], flags[1]);
+        assertOwnGroup(path, actors.get(OTHER_USER), flags[0], flags[1]);
         Assertions.assertEquals(flags[1] ? 200 : 403,
             send("GET", path + "/users", null, actors.get(OTHER_USER)).statusCode());
       }
@@ -237,6 +238,24 @@ public class GroupMembershipAuthorizationMatrixTest {
     String everyonePath = "/groups/" + URLEncoder.encode(everyone.get("@id").asText(), StandardCharsets.UTF_8);
     assertCallerMembership(everyonePath + "/membership/me", actors.get(OTHER_USER), true, false);
     Assertions.assertEquals(403, send("GET", everyonePath + "/users", null, actors.get(OTHER_USER)).statusCode());
+  }
+
+  /** The caller's list holds the group at `path` with these relationships, or leaves it out when there are none. */
+  private static void assertOwnGroup(String path, String actor, boolean member, boolean administrator)
+      throws Exception {
+    Assertions.assertEquals(401, send("GET", "/groups/membership/me", null, null).statusCode());
+    HttpResponse<String> response = send("GET", "/groups/membership/me", null, actor);
+    Assertions.assertEquals(200, response.statusCode(), response.body());
+    Assertions.assertEquals("private, no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+    String id = java.net.URLDecoder.decode(path.substring("/groups/".length()), StandardCharsets.UTF_8);
+    var own = java.util.stream.StreamSupport.stream(
+            JsonMapper.STRICT_MAPPER.readTree(response.body()).get("groups").spliterator(), false)
+        .filter(group -> id.equals(group.path("@id").asText())).toList();
+    // Exact payload equality proves that no names, email addresses, roster or count escape.
+    Assertions.assertEquals(member || administrator
+        ? java.util.List.of(JsonMapper.STRICT_MAPPER.valueToTree(
+            Map.of("@id", id, "member", member, "administrator", administrator)))
+        : java.util.List.of(), own);
   }
 
   private static void assertCallerMembership(String path, String actor, boolean member, boolean administrator)

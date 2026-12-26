@@ -157,6 +157,49 @@ paths:
       summary: Create a group
       tags:
       - Groups
+  /groups/membership/me:
+    get:
+      description: "Return the groups the authenticated caller belongs to or administers,\
+        \ ordered by identifier, each with the caller's own relationships to it. System\
+        \ permissions do not imply either relationship. No other user's information\
+        \ is returned."
+      operationId: getCallerGroups
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupCallerGroups"
+          description: The caller's groups
+          headers:
+            Cache-Control:
+              description: "private, no-store"
+              schema:
+                type: string
+              style: simple
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the group read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
+      summary: List the caller's groups
+      tags:
+      - Groups
   /groups/{id}:
     delete:
       description: Remove a group. Only an administrator of the group may change it.
@@ -1282,6 +1325,38 @@ components:
       - '@id'
       - resourceType
       - schema:name
+    GroupCallerGroup:
+      type: object
+      additionalProperties: false
+      description: "One of the authenticated caller's groups, with the caller's actual\
+        \ relationships to it."
+      properties:
+        '@id':
+          type: string
+          format: uri
+          description: The group's identifier.
+        administrator:
+          type: boolean
+          description: Whether the caller has an administrator relationship to this
+            group.
+        member:
+          type: boolean
+          description: Whether the caller has a membership relationship to this group.
+      required:
+      - '@id'
+      - administrator
+      - member
+    GroupCallerGroups:
+      type: object
+      additionalProperties: false
+      description: The groups the authenticated caller belongs to or administers.
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupCallerGroup"
+      required:
+      - groups
     GroupCallerMembership:
       type: object
       additionalProperties: false

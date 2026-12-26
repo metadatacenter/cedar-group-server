@@ -35,6 +35,11 @@ class OpenApiContractTest {
     assertEquals("boolean", caller.at("/properties/member/type").asText());
     assertEquals("boolean", caller.at("/properties/administrator/type").asText());
     assertFalse(caller.path("additionalProperties").asBoolean(true));
+    assertResponse(spec, "/groups/membership/me", "get", "200", "GroupCallerGroups");
+    JsonNode own = spec.at("/components/schemas/GroupCallerGroup");
+    assertEquals(3, own.path("properties").size());
+    assertEquals(3, own.path("required").size());
+    assertFalse(own.path("additionalProperties").asBoolean(true));
     assertResponse(spec, "/groups/{id}/users", "put", "200", "GroupMembership");
 
     assertTrue(spec.at("/components/schemas/GroupWriteRequest/required").toString().contains("schema:name"));
