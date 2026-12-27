@@ -522,7 +522,129 @@ paths:
       summary: Rename a group
       tags:
       - Groups
+  /groups/{id}/administrators:
+    get:
+      description: "Return who runs the group, by first and last name alone. Restricted\
+        \ to the group's members and administrators. Every user belongs to the built-in\
+        \ group, so its members are refused too. No identifier, email address or other\
+        \ member is returned."
+      operationId: getGroupAdministrators
+      parameters:
+      - description: "Group UUID, groups/UUID selector, or full stored IRI encoded\
+          \ as one path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupAdministrators"
+          description: The administrators' names
+          headers:
+            Cache-Control:
+              description: "private, no-store"
+              schema:
+                type: string
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Invalid group selector
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller does not belong to this group
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: No such group
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
+      summary: List the names of a group's administrators
+      tags:
+      - Groups
   /groups/{id}/membership/me:
+    delete:
+      description: "End the authenticated caller's own membership of the group, and\
+        \ nobody else's. A caller who is not a member is answered as if they had just\
+        \ left. An administrator is refused, and gives the role up in the membership\
+        \ first. The membership's revision advances, so an update prepared from an\
+        \ earlier read is refused with 412."
+      operationId: leaveGroup
+      parameters:
+      - description: "Group UUID, groups/UUID selector, or full stored IRI encoded\
+          \ as one path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: The caller is not a member of the group
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "Invalid group selector, or the group is a special group"
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the group update permission
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: No such group
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller administers the group
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
+      summary: Leave a group
+      tags:
+      - Groups
     get:
       description: Return only the authenticated caller's member and administrator
         relationships. A caller with neither relationship receives two false flags.
@@ -1325,6 +1447,26 @@ components:
       - '@id'
       - resourceType
       - schema:name
+    GroupAdministrator:
+      type: object
+      additionalProperties: false
+      description: One administrator's name. A name the account lacks is left out.
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+    GroupAdministrators:
+      type: object
+      additionalProperties: false
+      description: "The people who administer a group, by name alone."
+      properties:
+        administrators:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupAdministrator"
+      required:
+      - administrators
     GroupCallerGroup:
       type: object
       additionalProperties: false

@@ -37,7 +37,9 @@ import org.metadatacenter.rest.context.CedarRequestContext;
 import org.metadatacenter.server.CallerGroup;
 import org.metadatacenter.server.GroupServiceSession;
 import org.metadatacenter.server.GroupAdministrationRefusedException;
+import org.metadatacenter.server.GroupAdministrator;
 import org.metadatacenter.server.GroupCallerMembership;
+import org.metadatacenter.server.GroupDeparture;
 import org.metadatacenter.server.ResourcePage;
 import org.metadatacenter.server.RevisionConflictException;
 import org.metadatacenter.server.RevisionPrecondition;
@@ -589,6 +591,84 @@ public class GroupsResource extends AbstractGroupServerResource {
             .errorKey(GROUP_NOT_FOUND)
             .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id)));
     return Response.ok(membership).header(HttpHeaders.CACHE_CONTROL, "private, no-store").build();
+  }
+
+  @DELETE
+  @Timed
+  @Path("/{id}/membership/me")
+  @Operation(summary = "Leave a group",
+      description = "End the authenticated caller's own membership of the group, and nobody else's. A caller who "
+          + "is not a member is answered as if they had just left. An administrator is refused, and gives the role "
+          + "up in the membership first. The membership's revision advances, so an update prepared from an "
+          + "earlier read is refused with 412.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "204", description = "The caller is not a member of the group"),
+      @ApiResponse(responseCode = "400", description = "Invalid group selector, or the group is a special group", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "403", description = "The caller lacks the group update permission", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "404", description = "No such group", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "409", description = "The caller administers the group", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "500", description = "Internal server error", content = @Content(schema = @Schema(implementation = CedarError.class)))
+  })
+  public Response leaveGroup(
+      @Parameter(description = "Group UUID, groups/UUID selector, or full stored IRI encoded as one path segment.", required = true)
+      @PathParam(PP_ID) String id) throws CedarException {
+    CedarRequestContext c = buildRequestContext();
+    c.must(c.user()).be(LoggedIn);
+    id = linkedDataUtil.resolveResourceId(CedarResourceType.GROUP, id);
+    c.must(c.user()).have(GROUP_UPDATE);
+    GroupDeparture departure = dataServices.getGroupServiceSession(c).leaveGroup(CedarGroupId.build(id));
+    if (departure == GroupDeparture.LEFT) {
+      searchPermissionEnqueueService().groupMembersUpdated(id);
+    }
+    return switch (departure) {
+      case LEFT, NOT_A_MEMBER -> Response.noContent().build();
+      case ADMINISTRATOR -> CedarResponse.conflict().id(id).errorKey(GROUP_USERS_NOT_UPDATED)
+          .message("An administrator gives up the role before leaving the group").build();
+      case BUILT_IN -> CedarResponse.badRequest().id(id).errorKey(GROUP_USERS_NOT_UPDATED)
+          .message("Special groups can not be left").build();
+      case NO_SUCH_GROUP -> CedarResponse.notFound().id(id).errorKey(GROUP_NOT_FOUND)
+          .message("The group can not be found by id!").build();
+    };
+  }
+
+  @GET
+  @Timed
+  @Path("/{id}/administrators")
+  @Operation(summary = "List the names of a group's administrators",
+      description = "Return who runs the group, by first and last name alone. Restricted to the group's members and "
+          + "administrators. Every user belongs to the built-in group, so its members are refused too. No "
+          + "identifier, email address or other member is returned.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "The administrators' names",
+          content = @Content(schema = @Schema(ref = "#/components/schemas/GroupAdministrators")),
+          headers = @Header(name = "Cache-Control", description = "private, no-store", schema = @Schema(type = "string"))),
+      @ApiResponse(responseCode = "400", description = "Invalid group selector", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "403", description = "The caller does not belong to this group", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "404", description = "No such group", content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "500", description = "Internal server error", content = @Content(schema = @Schema(implementation = CedarError.class)))
+  })
+  public Response getGroupAdministrators(
+      @Parameter(description = "Group UUID, groups/UUID selector, or full stored IRI encoded as one path segment.", required = true)
+      @PathParam(PP_ID) String id) throws CedarException {
+    CedarRequestContext c = buildRequestContext();
+    c.must(c.user()).be(LoggedIn);
+    id = linkedDataUtil.resolveResourceId(CedarResourceType.GROUP, id);
+    c.must(c.user()).have(GROUP_READ);
+    GroupServiceSession groupSession = dataServices.getGroupServiceSession(c);
+    CedarGroupId gid = CedarGroupId.build(id);
+    c.should(groupSession.findGroupById(gid)).be(NonNull).otherwiseNotFound(
+        new CedarErrorPack().message("The group can not be found by id!")
+            .errorKey(GROUP_NOT_FOUND)
+            .operation(CedarOperations.lookup(FolderServerGroup.class, "id", id)));
+    List<GroupAdministrator> administrators = groupSession.findGroupAdministrators(gid);
+    if (administrators == null) {
+      return CedarResponse.forbidden().id(id)
+          .message("Only the members of a group can read who administers it").build();
+    }
+    return Response.ok(Map.of("administrators", administrators))
+        .header(HttpHeaders.CACHE_CONTROL, "private, no-store").build();
   }
 
   @GET

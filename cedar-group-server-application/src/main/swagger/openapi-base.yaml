@@ -56,6 +56,25 @@ components:
           type: boolean
           description: Whether the caller has an administrator relationship to this group.
       additionalProperties: false
+    GroupAdministrators:
+      type: object
+      description: The people who administer a group, by name alone.
+      required: [administrators]
+      properties:
+        administrators:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupAdministrator'
+      additionalProperties: false
+    GroupAdministrator:
+      type: object
+      description: One administrator's name. A name the account lacks is left out.
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+      additionalProperties: false
     GroupWriteRequest:
       type: object
       description: A complete group name and description used for creation or replacement.
