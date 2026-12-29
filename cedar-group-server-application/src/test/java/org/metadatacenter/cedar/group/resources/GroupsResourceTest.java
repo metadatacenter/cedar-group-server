@@ -155,6 +155,24 @@ public class GroupsResourceTest {
     }
   }
 
+  /** The graph can not index a very long name, and answered one with a 500. */
+  @Test
+  public void aGroupNameTooLongToStoreIsRefused() throws Exception {
+    String longest = java.util.UUID.randomUUID() + "n".repeat(964);
+    String path = "/groups/" + encode(createGroup(longest, ""));
+    String etag = request("GET", path, null, authHeaderAdmin).headers().firstValue("ETag").orElseThrow();
+    String body = "{\"schema:name\":\"" + longest + "n\",\"schema:description\":\"\"}";
+    for (String method : java.util.List.of("POST", "PUT", "PATCH")) {
+      HttpResponse<String> refused = request(method, method.equals("POST") ? "/groups" : path, body, authHeaderAdmin,
+          method.equals("PATCH") ? "application/merge-patch+json" : "application/json", etag);
+      Assertions.assertEquals(400, refused.statusCode(), method + ": " + refused.body());
+      Assertions.assertEquals(1000, JsonMapper.STRICT_MAPPER.readTree(refused.body())
+          .path("parameters").path("maximumLength").asInt(), refused.body());
+    }
+    Assertions.assertEquals(longest, JsonMapper.STRICT_MAPPER.readTree(
+        request("GET", path, null, authHeaderAdmin).body()).path("schema:name").asText());
+  }
+
   @Test
   public void nonStringNamesAndDescriptionsNeverChangeStoredGroups() throws Exception {
     String id = createGroup("String contract " + java.util.UUID.randomUUID(), "");
@@ -518,6 +536,35 @@ public class GroupsResourceTest {
     // state. A client can act on that distinction; it could not when both were 400.
     Assertions.assertEquals(409, second.statusCode());
     Assertions.assertTrue(second.body().contains("groupAlreadyPresent"));
+  }
+
+  /**
+   * The built-in group of every user is stored as Everybody and shown as Everyone, or as Mindenki in
+   * Hungarian. A second group of a shown name could not be told from it where a folder is shared.
+   */
+  @Test
+  public void aNameTheBuiltInGroupIsShownByIsRefused() throws Exception {
+    String path = "/groups/" + encode(createGroup("Not the built-in group", ""));
+    for (String name : java.util.List.of("Everyone", "everyone", " EVERYONE ", "Everybody", "Mindenki")) {
+      String body = "{\"schema:name\":\"" + name + "\",\"schema:description\":\"\"}";
+      for (String method : java.util.List.of("POST", "PUT", "PATCH")) {
+        HttpResponse<String> refused = request(method, method.equals("POST") ? "/groups" : path, body, authHeaderAdmin,
+            method.equals("PATCH") ? "application/merge-patch+json" : "application/json", "\"1\"");
+        Assertions.assertEquals(409, refused.statusCode(), method + " " + name + ": " + refused.body());
+        Assertions.assertTrue(refused.body().contains("groupAlreadyPresent"), refused.body());
+      }
+    }
+    createGroup("Everyone in the imaging core", "a longer name is free");
+  }
+
+  @Test
+  public void aMissingGroupIsNamedByAnErrorKey() throws Exception {
+    String missing = "/groups/" + encode("https://example.org/groups/missing");
+    for (String path : java.util.List.of(missing, missing + "/users", missing + "/membership/me")) {
+      HttpResponse<String> answer = request("GET", path, null, authHeaderAdmin);
+      Assertions.assertEquals(404, answer.statusCode(), path + ": " + answer.body());
+      Assertions.assertTrue(answer.body().contains("groupNotFound"), path + ": " + answer.body());
+    }
   }
 
   /**

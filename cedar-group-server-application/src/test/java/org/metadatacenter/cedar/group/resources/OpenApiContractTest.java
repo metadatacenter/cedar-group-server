@@ -35,6 +35,20 @@ class OpenApiContractTest {
     assertEquals("boolean", caller.at("/properties/member/type").asText());
     assertEquals("boolean", caller.at("/properties/administrator/type").asText());
     assertFalse(caller.path("additionalProperties").asBoolean(true));
+    assertResponse(spec, "/groups/membership/me", "get", "200", "GroupCallerGroups");
+    JsonNode own = spec.at("/components/schemas/GroupCallerGroup");
+    assertEquals(3, own.path("properties").size());
+    assertEquals(3, own.path("required").size());
+    assertFalse(own.path("additionalProperties").asBoolean(true));
+    assertResponse(spec, "/groups/{id}/administrators", "get", "200", "GroupAdministrators");
+    JsonNode administrator = spec.at("/components/schemas/GroupAdministrator");
+    assertEquals(2, administrator.path("properties").size());
+    assertTrue(administrator.path("properties").has("firstName") && administrator.path("properties").has("lastName"));
+    assertFalse(administrator.path("additionalProperties").asBoolean(true));
+    JsonNode leave = spec.path("paths").path("/groups/{id}/membership/me").path("delete");
+    for (String status : new String[]{"204", "400", "401", "403", "404", "409"}) {
+      assertTrue(leave.path("responses").has(status), status);
+    }
     assertResponse(spec, "/groups/{id}/users", "put", "200", "GroupMembership");
 
     assertTrue(spec.at("/components/schemas/GroupWriteRequest/required").toString().contains("schema:name"));

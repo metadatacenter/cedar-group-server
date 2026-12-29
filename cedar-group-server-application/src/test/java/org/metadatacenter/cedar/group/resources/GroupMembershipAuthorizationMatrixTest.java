@@ -223,6 +223,7 @@ public class GroupMembershipAuthorizationMatrixTest {
             JsonMapper.STRICT_MAPPER.writeValueAsString(membership), actors.get(OWNER), "*");
         Assertions.assertEquals(200, changed.statusCode(), changed.body());
         assertCallerMembership(path + "/membership/me", actors.get(OTHER_USER), flags[0], flags[1]);
+        assertOwnGroup(path, actors.get(OTHER_USER), flags[0], flags[1]);
         Assertions.assertEquals(flags[1] ? 200 : 403,
             send("GET", path + "/users", null, actors.get(OTHER_USER)).statusCode());
       }
@@ -237,6 +238,84 @@ public class GroupMembershipAuthorizationMatrixTest {
     String everyonePath = "/groups/" + URLEncoder.encode(everyone.get("@id").asText(), StandardCharsets.UTF_8);
     assertCallerMembership(everyonePath + "/membership/me", actors.get(OTHER_USER), true, false);
     Assertions.assertEquals(403, send("GET", everyonePath + "/users", null, actors.get(OTHER_USER)).statusCode());
+  }
+
+  @Test
+  public void aMemberSeesWhoRunsTheGroupAndLeavesIt() throws Exception {
+    HttpResponse<String> created = send("POST", "/groups",
+        "{\"schema:name\":\"Group to leave\",\"schema:description\":\"\"}", actors.get(OWNER));
+    Assertions.assertEquals(201, created.statusCode(), created.body());
+    String path = "/groups/" + URLEncoder.encode(
+        JsonMapper.STRICT_MAPPER.readTree(created.body()).get("@id").asText(), StandardCharsets.UTF_8);
+    String member = actors.get(OTHER_USER);
+    try {
+      // Outside the group: no names, and nothing to leave.
+      Assertions.assertEquals(401, send("GET", path + "/administrators", null, null).statusCode());
+      Assertions.assertEquals(403, send("GET", path + "/administrators", null, member).statusCode());
+      Assertions.assertEquals(401, send("DELETE", path + "/membership/me", null, null).statusCode());
+      Assertions.assertEquals(204, send("DELETE", path + "/membership/me", null, member).statusCode());
+
+      CedarGroupUsersRequest membership = new CedarGroupUsersRequest();
+      membership.getUsers().add(new CedarGroupUserRequest(new ResourcePermissionUser(groupCreator.getId()), true, true));
+      membership.getUsers().add(new CedarGroupUserRequest(new ResourcePermissionUser(plainMember.getId()), false, true));
+      String withMember = JsonMapper.STRICT_MAPPER.writeValueAsString(membership);
+      HttpResponse<String> joined = send("PUT", path + "/users", withMember, actors.get(OWNER), "*");
+      Assertions.assertEquals(200, joined.statusCode(), joined.body());
+      String joinedRevision = joined.headers().firstValue("ETag").orElseThrow();
+
+      for (String actor : new String[]{member, actors.get(OWNER), actors.get(ADMIN)}) {
+        HttpResponse<String> names = send("GET", path + "/administrators", null, actor);
+        Assertions.assertEquals(200, names.statusCode(), names.body());
+        Assertions.assertEquals("private, no-store", names.headers().firstValue("Cache-Control").orElseThrow());
+        // Exact payload equality proves that no identifier, email address or other member escapes.
+        Assertions.assertEquals(JsonMapper.STRICT_MAPPER.valueToTree(Map.of("administrators", java.util.List.of(
+            Map.of("firstName", groupCreator.getFirstName(), "lastName", groupCreator.getLastName())))),
+            JsonMapper.STRICT_MAPPER.readTree(names.body()));
+      }
+
+      HttpResponse<String> refused = send("DELETE", path + "/membership/me", null, actors.get(OWNER));
+      Assertions.assertEquals(409, refused.statusCode(), refused.body());
+      Assertions.assertTrue(refused.body().contains("groupUsersNotUpdated"), refused.body());
+
+      Assertions.assertEquals(204, send("DELETE", path + "/membership/me", null, member).statusCode());
+      assertCallerMembership(path + "/membership/me", member, false, false);
+      assertCallerMembership(path + "/membership/me", actors.get(OWNER), true, true);
+      Assertions.assertEquals(403, send("GET", path + "/administrators", null, member).statusCode());
+      // The administrator's page still holds the roster from before, which must not put them back.
+      Assertions.assertEquals(412,
+          send("PUT", path + "/users", withMember, actors.get(OWNER), joinedRevision).statusCode());
+      assertCallerMembership(path + "/membership/me", member, false, false);
+    } finally {
+      Assertions.assertEquals(204, send("DELETE", path, null, actors.get(OWNER), "*").statusCode());
+    }
+    Assertions.assertEquals(404, send("GET", path + "/administrators", null, member).statusCode());
+    Assertions.assertEquals(404, send("DELETE", path + "/membership/me", null, member).statusCode());
+
+    var listing = JsonMapper.STRICT_MAPPER.readTree(send("GET", "/groups", null, member).body());
+    var everyone = java.util.stream.StreamSupport.stream(listing.get("groups").spliterator(), false)
+        .filter(g -> "EVERYBODY".equals(g.path("specialGroup").asText())).findFirst().orElseThrow();
+    String everyonePath = "/groups/" + URLEncoder.encode(everyone.get("@id").asText(), StandardCharsets.UTF_8);
+    Assertions.assertEquals(400, send("DELETE", everyonePath + "/membership/me", null, member).statusCode());
+    assertCallerMembership(everyonePath + "/membership/me", member, true, false);
+    Assertions.assertEquals(403, send("GET", everyonePath + "/administrators", null, member).statusCode());
+  }
+
+  /** The caller's list holds the group at `path` with these relationships, or leaves it out when there are none. */
+  private static void assertOwnGroup(String path, String actor, boolean member, boolean administrator)
+      throws Exception {
+    Assertions.assertEquals(401, send("GET", "/groups/membership/me", null, null).statusCode());
+    HttpResponse<String> response = send("GET", "/groups/membership/me", null, actor);
+    Assertions.assertEquals(200, response.statusCode(), response.body());
+    Assertions.assertEquals("private, no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+    String id = java.net.URLDecoder.decode(path.substring("/groups/".length()), StandardCharsets.UTF_8);
+    var own = java.util.stream.StreamSupport.stream(
+            JsonMapper.STRICT_MAPPER.readTree(response.body()).get("groups").spliterator(), false)
+        .filter(group -> id.equals(group.path("@id").asText())).toList();
+    // Exact payload equality proves that no names, email addresses, roster or count escape.
+    Assertions.assertEquals(member || administrator
+        ? java.util.List.of(JsonMapper.STRICT_MAPPER.valueToTree(
+            Map.of("@id", id, "member", member, "administrator", administrator)))
+        : java.util.List.of(), own);
   }
 
   private static void assertCallerMembership(String path, String actor, boolean member, boolean administrator)

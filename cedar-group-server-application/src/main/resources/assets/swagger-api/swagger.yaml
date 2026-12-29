@@ -12,7 +12,7 @@ info:
     412. Only an administrator of a group may change it, and the built-in special groups cannot be
     changed at all.
   title: CEDAR Group Server API
-  version: 3.0.13
+  version: 3.0.14
 paths:
   /:
     get:
@@ -155,6 +155,49 @@ paths:
       security:
       - api_key: []
       summary: Create a group
+      tags:
+      - Groups
+  /groups/membership/me:
+    get:
+      description: "Return the groups the authenticated caller belongs to or administers,\
+        \ ordered by identifier, each with the caller's own relationships to it. System\
+        \ permissions do not imply either relationship. No other user's information\
+        \ is returned."
+      operationId: getCallerGroups
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupCallerGroups"
+          description: The caller's groups
+          headers:
+            Cache-Control:
+              description: "private, no-store"
+              schema:
+                type: string
+              style: simple
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the group read permission
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
+      summary: List the caller's groups
       tags:
       - Groups
   /groups/{id}:
@@ -479,7 +522,129 @@ paths:
       summary: Rename a group
       tags:
       - Groups
+  /groups/{id}/administrators:
+    get:
+      description: "Return who runs the group, by first and last name alone. Restricted\
+        \ to the group's members and administrators. Every user belongs to the built-in\
+        \ group, so its members are refused too. No identifier, email address or other\
+        \ member is returned."
+      operationId: getGroupAdministrators
+      parameters:
+      - description: "Group UUID, groups/UUID selector, or full stored IRI encoded\
+          \ as one path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupAdministrators"
+          description: The administrators' names
+          headers:
+            Cache-Control:
+              description: "private, no-store"
+              schema:
+                type: string
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Invalid group selector
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller does not belong to this group
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: No such group
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
+      summary: List the names of a group's administrators
+      tags:
+      - Groups
   /groups/{id}/membership/me:
+    delete:
+      description: "End the authenticated caller's own membership of the group, and\
+        \ nobody else's. A caller who is not a member is answered as if they had just\
+        \ left. An administrator is refused, and gives the role up in the membership\
+        \ first. The membership's revision advances, so an update prepared from an\
+        \ earlier read is refused with 412."
+      operationId: leaveGroup
+      parameters:
+      - description: "Group UUID, groups/UUID selector, or full stored IRI encoded\
+          \ as one path segment."
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: The caller is not a member of the group
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: "Invalid group selector, or the group is a special group"
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller lacks the group update permission
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: No such group
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller administers the group
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
+      summary: Leave a group
+      tags:
+      - Groups
     get:
       description: Return only the authenticated caller's member and administrator
         relationships. A caller with neither relationship receives two false flags.
@@ -1282,6 +1447,58 @@ components:
       - '@id'
       - resourceType
       - schema:name
+    GroupAdministrator:
+      type: object
+      additionalProperties: false
+      description: One administrator's name. A name the account lacks is left out.
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+    GroupAdministrators:
+      type: object
+      additionalProperties: false
+      description: "The people who administer a group, by name alone."
+      properties:
+        administrators:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupAdministrator"
+      required:
+      - administrators
+    GroupCallerGroup:
+      type: object
+      additionalProperties: false
+      description: "One of the authenticated caller's groups, with the caller's actual\
+        \ relationships to it."
+      properties:
+        '@id':
+          type: string
+          format: uri
+          description: The group's identifier.
+        administrator:
+          type: boolean
+          description: Whether the caller has an administrator relationship to this
+            group.
+        member:
+          type: boolean
+          description: Whether the caller has a membership relationship to this group.
+      required:
+      - '@id'
+      - administrator
+      - member
+    GroupCallerGroups:
+      type: object
+      additionalProperties: false
+      description: The groups the authenticated caller belongs to or administers.
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupCallerGroup"
+      required:
+      - groups
     GroupCallerMembership:
       type: object
       additionalProperties: false
@@ -1406,6 +1623,7 @@ components:
           type: string
           description: Renames the group; null is refused because a group must have
             a name.
+          maxLength: 1000
     GroupWriteRequest:
       type: object
       additionalProperties: false
@@ -1415,6 +1633,7 @@ components:
           type: string
         schema:name:
           type: string
+          maxLength: 1000
       required:
       - schema:description
       - schema:name
